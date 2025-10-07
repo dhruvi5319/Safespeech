@@ -1,0 +1,1 @@
+data/Judge/speaker1/judge.wav|speaker1|Hello this is my voice recording
