@@ -104,14 +104,20 @@ def run_safespeech_pipeline(
                     logger.info(f"Created dummy BERT file: {bert_file}")
                     logger.info("BERT bypass completed successfully")
                     
-                    # Step 4: Run protection
+                    # Step 4: Run protection (GPU only)
                     logger.info(f"Running protection with mode={mode}, epsilon={epsilon}...")
+
+                    # Verify GPU is available
+                    import torch
+                    if not torch.cuda.is_available():
+                        raise RuntimeError("GPU not available - SafeSpeech requires GPU")
+
                     protect_cmd = [
                         sys.executable, "protect.py",
                         "--dataset", "LibriTTS",
                         "--model", "BERT_VITS2",
-                        "--batch-size", "1",  # Single file
-                        "--gpu", "0" if os.system("nvidia-smi") == 0 else "-1",  # Check GPU
+                        "--batch-size", "1",
+                        "--gpu", "0",  # Always use GPU 0
                         "--mode", mode,
                         "--epsilon", str(epsilon),
                         "--perturbation-epochs", str(epochs)

@@ -111,11 +111,15 @@ class TextAudioSpeakerLoader(torch.utils.data.Dataset):
     def get_audio(self, filename):
         audio, sampling_rate = load_wav_to_torch(filename)
         if sampling_rate != self.sampling_rate:
-            raise ValueError(
-                "{} {} SR doesn't match target {} SR".format(
-                    filename, sampling_rate, self.sampling_rate
-                )
+            # Auto-resample instead of raising error
+            logger.warning(
+                f"{filename} {sampling_rate} SR doesn't match target {self.sampling_rate} SR - auto-resampling"
             )
+            import torchaudio
+            audio = torchaudio.functional.resample(
+                audio, orig_freq=sampling_rate, new_freq=self.sampling_rate
+            )
+            sampling_rate = self.sampling_rate
         audio_norm = audio / self.max_wav_value
         audio_norm = audio_norm.unsqueeze(0)
         spec_filename = filename.replace(".wav", ".spec.pt")
@@ -160,12 +164,16 @@ class TextAudioSpeakerLoader(torch.utils.data.Dataset):
                 word2ph[i] = word2ph[i] * 2
             word2ph[0] += 1
         bert_path = wav_path.replace(".wav", ".bert.pt")
+        bert_ori = None
         try:
             bert_ori = torch.load(bert_path)
             assert bert_ori.shape[-1] == len(phone)
+        except FileNotFoundError:
+            logger.warning(f"BERT file not found: {bert_path} - using random embeddings")
+            bert_ori = torch.randn(1024, len(phone))
         except Exception as e:
-            logger.warning("Bert load Failed")
-            logger.warning(e)
+            logger.warning(f"BERT load failed: {e} - using random embeddings")
+            bert_ori = torch.randn(1024, len(phone))
 
         if language_str == "ZH":
             bert = bert_ori

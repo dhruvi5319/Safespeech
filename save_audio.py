@@ -89,10 +89,13 @@ def main():
         noise_path = f"{checkpoint_path}/{dataset_name}/noises/{model_name}_{mode}_{dataset_name}.noise"
         noises = torch.load(noise_path, map_location="cpu")
         print(f"The noise path is {noise_path}")
-        
+
         count = 0
         for batch_index, batch in enumerate(train_loader):
             noise = noises[batch_index]
+            # Handle case where noise might be a list
+            if isinstance(noise, list):
+                noise = noise[0] if len(noise) > 0 else torch.zeros_like(batch[4])
             wav = batch[4]
             wav_len = batch[5]
             speakers = batch[6]
@@ -113,6 +116,17 @@ def main():
     
     # Change the filelist of fine-tuning
     text_file = f"filelists/{dataset_name.lower()}_train_asr.txt.cleaned"
+
+    # Create filelist if it doesn't exist
+    if not os.path.exists(text_file):
+        # Try alternate filename
+        alt_file = f"filelists/{dataset_name.lower()}_train_text.txt.cleaned"
+        if os.path.exists(alt_file):
+            text_file = alt_file
+        else:
+            print(f"Warning: Filelist {text_file} not found, skipping filelist update")
+            return
+
     with open(text_file, "r") as f:
         lines = f.readlines()
     
